@@ -1,0 +1,176 @@
+================================================
+시황 자동 수집 스크립트 - 사용 가이드
+================================================
+
+■ 필요한 패키지 설치
+  pip3 install yfinance requests beautifulsoup4
+
+
+■ 실행 방법
+
+  수동 실행:
+    python3 morning_briefing.py
+
+  → 실행하면 같은 폴더에 "시황_YYYYMMDD.txt" 파일이 생성됩니다.
+  → 이 파일을 NotebookLM에 소스로 업로드하면 됩니다.
+  → 파일 맨 끝에 NotebookLM 붙여넣기용 URL 목록이 있습니다.
+
+
+■ 월요일 자동 확장 (주말 뉴스 포함)
+
+  월요일에 실행하면 자동으로 주말(금~일) 뉴스를 포함하여 수집합니다.
+
+  ┌──────────┬──────────────────────────────────────────────┐
+  │ 평일     │ 일반 수집 (뉴스 기본 수량)                    │
+  │ (화~금)  │ RSS 10건, 인포맥스 15건, 이데일리 10건 등     │
+  ├──────────┼──────────────────────────────────────────────┤
+  │ 월요일   │ 확장 수집 (뉴스 2.5배)                        │
+  │          │ RSS 25건, 인포맥스 37건, 이데일리 25건 등     │
+  │          │ → 헤더에 "주말 종합" 표시                     │
+  │          │ → yfinance 5일 조회 (금요일 대비 정확한 변동) │
+  └──────────┴──────────────────────────────────────────────┘
+
+  별도 설정 불필요 — 요일을 자동 감지합니다.
+
+
+■ 수집 데이터
+
+  [시세] yfinance
+    미국: DOW, S&P500, NASDAQ, 러셀2000, 필라델피아 반도체, VIX
+    유럽: 유로스톡스50, FTSE100, DAX, CAC40
+    아시아: 니케이225, 항셍, 상해종합, 코스피, 코스닥
+    선물: S&P500/나스닥/다우 야간선물
+    환율: 달러인덱스, EUR/USD, USD/JPY, USD/KRW, USD/CNY
+    금리: 미 국채 3개월/5년/10년/30년
+    원자재: WTI, 브렌트유, 천연가스, 금, 은, 구리
+    농산물: 옥수수, 밀, 대두
+    암호화폐: 비트코인, 이더리움, 솔라나
+
+  [뉴스]
+    연합인포맥스 오늘의 마켓뷰
+    이데일리 마켓in
+    한경 글로벌마켓
+    CNBC World Markets (RSS)
+    MarketWatch Top Stories (RSS)
+    Investing.com 뉴스 (RSS)
+
+  [리포트]
+    네이버 증권 리서치 모닝브리핑 (PDF 자동 다운로드)
+
+  [캘린더]
+    Investing.com 경제 캘린더 (중요도 ★★ 이상)
+
+
+■ Mac에서 매일 자동 실행 (cron 설정)
+
+  1) 터미널에서 crontab 편집:
+     crontab -e
+
+  2) 아래 1줄을 추가 (매일 오전 7:15, 월~금):
+     15 7 * * 1-5 /usr/bin/python3 /경로/morning_briefing.py >> /경로/cron.log 2>&1
+
+     예시 (실제 경로로 변경하세요):
+     15 7 * * 1-5 /usr/bin/python3 /Users/hello/Documents/market-slide/morning_briefing.py >> /Users/hello/Documents/market-slide/cron.log 2>&1
+
+     ※ 1-5 = 월~금만 실행 (주말 제외)
+
+  3) 저장 후 종료 (vi 기준: ESC → :wq)
+
+  4) 확인:
+     crontab -l
+
+
+■ Mac에서 launchd로 자동 실행 (더 안정적인 방법)
+
+  ~/Library/LaunchAgents/com.market.briefing.plist 파일을 생성합니다:
+
+  <?xml version="1.0" encoding="UTF-8"?>
+  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+  <plist version="1.0">
+  <dict>
+      <key>Label</key>
+      <string>com.market.briefing</string>
+      <key>ProgramArguments</key>
+      <array>
+          <string>/usr/bin/python3</string>
+          <string>/Users/hello/Documents/market-slide/morning_briefing.py</string>
+      </array>
+      <key>StartCalendarInterval</key>
+      <array>
+          <dict>
+              <key>Weekday</key><integer>1</integer>
+              <key>Hour</key><integer>7</integer>
+              <key>Minute</key><integer>15</integer>
+          </dict>
+          <dict>
+              <key>Weekday</key><integer>2</integer>
+              <key>Hour</key><integer>7</integer>
+              <key>Minute</key><integer>15</integer>
+          </dict>
+          <dict>
+              <key>Weekday</key><integer>3</integer>
+              <key>Hour</key><integer>7</integer>
+              <key>Minute</key><integer>15</integer>
+          </dict>
+          <dict>
+              <key>Weekday</key><integer>4</integer>
+              <key>Hour</key><integer>7</integer>
+              <key>Minute</key><integer>15</integer>
+          </dict>
+          <dict>
+              <key>Weekday</key><integer>5</integer>
+              <key>Hour</key><integer>7</integer>
+              <key>Minute</key><integer>15</integer>
+          </dict>
+      </array>
+      <key>StandardOutPath</key>
+      <string>/Users/hello/Documents/market-slide/cron.log</string>
+      <key>StandardErrorPath</key>
+      <string>/Users/hello/Documents/market-slide/cron_error.log</string>
+  </dict>
+  </plist>
+
+  ※ 경로를 본인 환경에 맞게 수정하세요!
+
+  등록:
+    launchctl load ~/Library/LaunchAgents/com.market.briefing.plist
+
+  해제:
+    launchctl unload ~/Library/LaunchAgents/com.market.briefing.plist
+
+
+■ 출력 파일
+
+  시황_YYYYMMDD.txt    — 시황 수집 결과
+  리포트_YYYYMMDD/     — 다운로드된 증권사 PDF 리포트
+
+  각 파일 맨 끝에 "NotebookLM 붙여넣기용 URL" 섹션이 있습니다.
+  (CNBC, MarketWatch는 페이월 → NotebookLM URL 목록에서 자동 제외)
+
+
+■ 커스터마이징
+
+  종목 추가/삭제: 스크립트 상단의 리스트에서 (티커, 이름) 튜플을 수정
+  예) ("AAPL", "애플") 추가 → 애플 주가도 수집
+
+  월요일 수집 배율 변경: NEWS_MULTIPLIER 값 수정 (기본 2.5배)
+  예) 3.0으로 변경 → 월요일에 뉴스 3배 수집
+
+
+■ 트러블슈팅
+
+  Q: yfinance에서 데이터가 안 나와요
+  A: 주말/공휴일에는 최신 데이터가 없을 수 있습니다.
+     네트워크 연결을 확인하세요.
+
+  Q: 크롤링 결과가 비어있어요
+  A: 웹사이트 구조가 변경되었을 수 있습니다.
+     해당 사이트의 HTML 구조를 확인하고 셀렉터를 업데이트하세요.
+
+  Q: cron이 실행이 안 돼요
+  A: Mac 시스템 설정 → 개인정보 및 보안 → 전체 디스크 접근에
+     /usr/sbin/cron 이 허용되어 있는지 확인하세요.
+
+  Q: Discord에 안 보내져요
+  A: DISCORD_WEBHOOK_URL이 유효한지 확인하세요.
+     웹훅이 삭제/변경되었으면 새로 생성 후 스크립트에 업데이트하세요.
